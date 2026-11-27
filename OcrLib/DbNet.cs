@@ -148,8 +148,56 @@ namespace OcrLib
                 textBox.Points = finalPoints;
                 rsBoxes.Add(textBox);
             }
+            rsBoxes = RemoveOverlapped(rsBoxes, 0.5f);
             rsBoxes.Reverse();
             return rsBoxes;
+        }
+
+        // 修复残影：同一行文字的嵌套轮廓会产生多个高度重叠的检测框，
+        // 每个框单独识别再各自 AppendLine，就会把一行显示成多行。
+        // 按外接矩形 IoU 去重，仅保留得分更高的框。
+        private static List<TextBox> RemoveOverlapped(List<TextBox> boxes, float iouThreshold)
+        {
+            if (boxes == null || boxes.Count < 2)
+            {
+                return boxes;
+            }
+            var kept = new List<TextBox>();
+            foreach (var box in boxes.OrderByDescending(b => b.Score))
+            {
+                var rect = BoundingRect(box.Points);
+                bool overlapped = false;
+                foreach (var other in kept)
+                {
+                    var otherRect = BoundingRect(other.Points);
+                    var inter = Rectangle.Intersect(rect, otherRect);
+                    if (inter.IsEmpty)
+                    {
+                        continue;
+                    }
+                    float interArea = inter.Width * inter.Height;
+                    float unionArea = rect.Width * rect.Height + otherRect.Width * otherRect.Height - interArea;
+                    if (unionArea > 0 && interArea / unionArea >= iouThreshold)
+                    {
+                        overlapped = true;
+                        break;
+                    }
+                }
+                if (!overlapped)
+                {
+                    kept.Add(box);
+                }
+            }
+            return kept;
+        }
+
+        private static Rectangle BoundingRect(List<Point> points)
+        {
+            int minX = points.Min(p => p.X);
+            int maxX = points.Max(p => p.X);
+            int minY = points.Min(p => p.Y);
+            int maxY = points.Max(p => p.Y);
+            return new Rectangle(minX, minY, maxX - minX, maxY - minY);
         }
 
         private static List<PointF> GetMiniBox(List<Point> contours, out float minEdgeSize)

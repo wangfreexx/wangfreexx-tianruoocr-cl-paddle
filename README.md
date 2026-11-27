@@ -1,10 +1,10 @@
 # tianruoocr-cl
 
 
-由于本人精力有限，本软件目前暂时不进行任何维护，推荐使用[Umi-ocr](https://gitee.com/wanglifree/tianruoocr-cl/issues/I5LRD0)我使用了一下，非常不错，至少比我的好多了，有时间有精力可能会再来维护。
+本项目持续维护中，也推荐尝试[Umi-ocr](https://gitee.com/wanglifree/tianruoocr-cl/issues/I5LRD0)，另一个很不错的本地 OCR 工具。
 
 
-Due to my limited energy, this software is currently not undergoing any maintenance, recommend to use [ UMI-OCR ](https://gitee.com/wanglifree/tianruoocr-cl/issues/i5lrd0) I used it, it is very good, at least much better than mine, have time and energy may be again to maintain.
+This project is under active maintenance. Also worth trying: [ UMI-OCR ](https://gitee.com/wanglifree/tianruoocr-cl/issues/i5lrd0), another great local OCR tool.
 
 #### 介绍
 

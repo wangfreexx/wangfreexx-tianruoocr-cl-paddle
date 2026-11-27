@@ -202,6 +202,8 @@ namespace TrOCR
                 menu_copy.Close();
                 auto_fla = "开启";
                 split_txt = "";
+                // 修复残影：开启新一轮识别，递增批次号；旧批次线程的收尾结果将被丢弃。
+                ocr_batch++;
                 RichBoxBody.Text = "***该区域未发现文本***";
                 RichBoxBody_T.Text = "";
                 typeset_txt = "";
@@ -458,7 +460,9 @@ namespace TrOCR
                 }
 
                 OcrLib.OcrResult ocrResult2 = ocrEngin2.Detect(((Bitmap)image_screen).ToImage<Bgr, Byte>().Mat, padding2, maxSideLen2, boxScoreThresh2, boxThresh2, unClipRatio2, doAngle2, mostAngle2);
-                RichBoxBody.Text = ocrResult2.StrRes;
+                // 修复残影：本地 OCR 结果与收尾函数统一以 typeset_txt 为准，避免收尾时被上一次的旧值覆写。
+                typeset_txt = ocrResult2.StrRes;
+                RichBoxBody.Text = typeset_txt;
 
                 //OcrResult ocrResult = ocrEngin.Detect();
                 ClearMemory();
@@ -1866,6 +1870,8 @@ namespace TrOCR
                 menu_copy.Close();
                 auto_fla = "开启";
                 split_txt = "";
+                // 修复残影：开启新一轮识别，递增批次号；旧批次线程的收尾结果将被丢弃。
+                ocr_batch++;
                 RichBoxBody.Text = "***该区域未发现文本***";
                 RichBoxBody_T.Text = "";
                 typeset_txt = "";
@@ -2103,6 +2109,8 @@ namespace TrOCR
 
         public void Main_OCR_Thread()
         {
+            // 修复残影：捕获本次识别的批次号，收尾时若批次已变则丢弃结果。
+            ocr_batch_current = ocr_batch;
             if (ScanQRCode() != "")
             {
                 typeset_txt = ScanQRCode();
@@ -2191,10 +2199,18 @@ namespace TrOCR
 
             image_screen.Dispose();
             StaticValue.IsCapture = false;
+            // 修复残影：若批次号已变，说明这是上一轮截图的过期结果，直接丢弃，
+            // 避免把旧文本写回新截图，造成"一行文字显示多行"的残影。
+            if (ocr_batch_current != ocr_batch)
+            {
+                return;
+            }
             var text = typeset_txt;
             text = check_str(text);
             split_txt = check_str(split_txt);
-            if (!punctuation_has_punctuation(text))
+            // 修复残影：原来只要没有标点就整段换成逐词换行的 split_txt，
+            // 导致"一行文字显示多行"。改为仅当主结果为空时才回退到拆分结果。
+            if (string.IsNullOrWhiteSpace(text))
             {
                 text = split_txt;
             }
@@ -2675,7 +2691,9 @@ namespace TrOCR
                 //RichBoxBody.Refresh();
 
                 OcrLiteLib.OcrResult ocrResult = ocrEngin.Detect(((Bitmap)image_screen).ToImage<Bgr, Byte>().Mat, padding, maxSideLen, boxScoreThresh, boxThresh, unClipRatio, doAngle, mostAngle);
-                RichBoxBody.Text = ocrResult.StrRes;
+                // 修复残影：本地 OCR 结果与收尾函数统一以 typeset_txt 为准，避免收尾时被上一次的旧值覆写。
+                typeset_txt = ocrResult.StrRes;
+                RichBoxBody.Text = typeset_txt;
                 Console.WriteLine(RichBoxBody.Text);
                 //OcrResult ocrResult = ocrEngin.Detect();
                 ClearMemory();
@@ -4090,6 +4108,8 @@ namespace TrOCR
 
         private Bitmap[] getSubPics_ocr(Image buildPic, Rectangle[] buildRects)
         {
+            // 修复残影：捕获批次号，收尾时若批次已变则丢弃结果。
+            ocr_batch_current = ocr_batch;
             var text = "";
             var array = new Bitmap[buildRects.Length];
             var text2 = "";
@@ -5045,6 +5065,11 @@ namespace TrOCR
         public string interface_flag;
 
         public string language;
+
+        // 修复残影：每次截图递增，用于丢弃过期 OCR 线程的收尾结果。
+        public int ocr_batch;
+
+        public int ocr_batch_current;
 
         public string split_txt;
 

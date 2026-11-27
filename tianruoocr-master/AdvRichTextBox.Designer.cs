@@ -387,22 +387,48 @@ namespace TrOCR
             }
             set
             {
+                // 修复"残影"：原实现每次赋值都重建两次 Font、反复改 ZoomFactor，
+                // 且中途允许重绘，RichEdit 会把旧内容留在缓冲区，表现为一行文字显示多行。
+                // 改为 BeginUpdate/EndUpdate 批量更新，结束后一次性强制重绘。
+                SetTextCore(value, "微软雅黑");
+            }
+        }
+
+        private void SetTextCore(string value, string fontName)
+        {
+            // 注意：Font 赋值给控件后由控件持有，不能在此 Dispose。
+            var zoom = 文字放大倍数 + 0.000001f;
+            try
+            {
+                this.richTextBox1.BeginUpdate();
                 try
                 {
-                    this.richTextBox1.Font = new Font("微软雅黑", 16f * Program.Factor, GraphicsUnit.Pixel);
-                    this.richTextBox1.Text = value;
-                    this.richTextBox1.ZoomFactor = 文字放大倍数 + 0.000001f;
-                    this.richTextBox1.Font = new Font("微软雅黑", 16f * Program.Factor, GraphicsUnit.Pixel);
+                    this.richTextBox1.Font = new Font(fontName, 16f * Program.Factor, GraphicsUnit.Pixel);
+                    this.richTextBox1.Text = value ?? string.Empty;
+                    this.richTextBox1.ZoomFactor = zoom;
                 }
-                catch (Exception)
+                finally
                 {
-
-                    this.richTextBox1.Font = new Font("Times New Roman", 16f * Program.Factor, GraphicsUnit.Pixel);
-                    this.richTextBox1.Text = value;
-                    this.richTextBox1.ZoomFactor = 文字放大倍数 + 0.000001f;
-                    this.richTextBox1.Font = new Font("Times New Roman", 16f * Program.Factor, GraphicsUnit.Pixel);
+                    this.richTextBox1.EndUpdate();
                 }
-
+                // EndUpdate 只恢复 WM_SETREDRAW，需要显式重绘一次清掉旧像素。
+                this.richTextBox1.Invalidate();
+                this.richTextBox1.Refresh();
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    this.richTextBox1.Font = new Font("Times New Roman", 16f * Program.Factor, GraphicsUnit.Pixel);
+                    this.richTextBox1.Text = value ?? string.Empty;
+                    this.richTextBox1.ZoomFactor = zoom;
+                    this.richTextBox1.Invalidate();
+                    this.richTextBox1.Refresh();
+                }
+                catch
+                {
+                    // 保留原行为：字体设置失败时不让异常冒泡影响识别流程。
+                }
             }
         }
 
